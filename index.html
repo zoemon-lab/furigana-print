@@ -248,13 +248,17 @@ function unknownList(){const u=new Map();DOC().text.split(/\r?\n/).forEach(l=>ap
 function styleFor(){const o=S.o;return `font-family:${FONTS[o.font]};font-size:${o.fs}pt;line-height:${o.lh};--rt:${o.rt}em;--ws:${o.ws}em;${o.vert?'writing-mode:vertical-rl;':''}`}
 // ===== 画面 =====
 const TABS=[['edit','文章'],['dict','読みの辞書']];
+function unkHTML(){const unk=unknownList();return `<h2>読みが未登録の漢字<span class="sub">${unk.length?'押して読みを入れると、つぎから自動':'すべて登録ずみ'}</span></h2>${unk.length?`<div class="chips">${unk.map(([k,n])=>`<button class="chip" data-unk="${esc(k)}">${esc(k)} <span class="muted">${n}</span></button>`).join('')}</div>`:'<div class="small muted">ありません 👍</div>'}`}
+const pvHTML=()=>docParas(true).map(p=>`<p style="margin:0 0 .4em">${p||'&nbsp;'}</p>`).join('');
+// 結果の所だけ書きかえる（入力らんを作り直すと、かな漢字の変換がとぎれるため）
+function upDoc(){const h=$('#pv');if(!h)return;const y=h.scrollTop,x=h.scrollLeft;$('#uk').innerHTML=unkHTML();h.innerHTML=pvHTML();h.scrollTop=y;h.scrollLeft=x}
 function render(){const d=DOC();$('#tabs').innerHTML=TABS.map(([k,n])=>`<button class="${S.tab===k?'on':''}" data-tab="${k}">${n}</button>`).join('');
   $('#hdrR').innerHTML=`<select class="inp b" id="dSel">${S.docs.map(x=>`<option value="${x.id}" ${x===d?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="btn sm ghost" data-act="newDoc">＋</button>`;
-  if(S.tab==='dict')return vDict();const o=S.o;const unk=unknownList();
+  if(S.tab==='dict')return vDict();const o=S.o;
   $('#main').innerHTML=`<div class="fp"><div><div class="card"><div class="row"><input class="inp b" style="flex:1" data-dn value="${esc(d.name)}"><button class="btn sm warn" data-act="delDoc">消す</button></div>
     <textarea class="inp w100" id="tx" style="min-height:300px;margin-top:8px;font-size:15px;line-height:1.7">${esc(d.text)}</textarea>
     <p class="small muted" style="margin:6px 0 0">自分でふりがなを書くときは <b>｜吉田《よしだ》</b> か <b>漢字(かんじ)</b>。分かち書きを手で決めたいときは、区切りにスペースか「/」を入れて「入力のとおり」に。</p></div>
-    <div class="card"><h2>読みが未登録の漢字<span class="sub">${unk.length?'押して読みを入れると、つぎから自動':'すべて登録ずみ'}</span></h2>${unk.length?`<div class="chips">${unk.map(([k,n])=>`<button class="chip" data-unk="${esc(k)}">${esc(k)} <span class="muted">${n}</span></button>`).join('')}</div>`:'<div class="small muted">ありません 👍</div>'}</div></div>
+    <div class="card" id="uk">${unkHTML()}</div></div>
    <div><div class="card"><div class="opts">
      <label>ふりがな <select class="inp" data-o="mode"><option value="all" ${o.mode==='all'?'selected':''}>すべて</option><option value="first" ${o.mode==='first'?'selected':''}>はじめて出たときだけ</option><option value="none" ${o.mode==='none'?'selected':''}>つけない</option></select></label>
      <label class="ck"><input type="checkbox" data-oc="kana" ${o.kana?'checked':''}>漢字をひらがなに開く</label>
@@ -270,11 +274,14 @@ function render(){const d=DOC();$('#tabs').innerHTML=TABS.map(([k,n])=>`<button 
      <div class="seg"><button class="${o.orient!=='l'?'on':''}" data-or="p">縦</button><button class="${o.orient==='l'?'on':''}" data-or="l">横</button></div>
      <label>題 <input class="inp" style="width:150px" data-o="title" value="${esc(o.title)}" placeholder="（なし）"></label>
      <button class="btn main" data-act="print">🖨 印刷</button><button class="btn sm ghost" data-act="copy">ふりがな記法でコピー</button></div></div>
-    <div class="pvbox" id="pv" style="${styleFor()}${o.vert?'height:60vh;':''}">${docParas(true).map(p=>`<p style="margin:0 0 .4em">${p||'&nbsp;'}</p>`).join('')}</div></div></div>`}
-function vDict(){const ks=Object.keys(S.dict).sort((a,b)=>a.localeCompare(b,'ja'));const q=(S.q||'').trim();const list=q?ks.filter(k=>k.includes(q)||S.dict[k].includes(q)):ks;
-  $('#main').innerHTML=`<div class="card"><h2>読みの辞書<span class="sub">${ks.length}語　送りがなつきで登録すると、ふりがなは漢字の部分だけにつきます</span></h2>
+    <div class="pvbox" id="pv" style="${styleFor()}${o.vert?'height:60vh;':''}">${pvHTML()}</div></div></div>`}
+function dictHTML(){const ks=Object.keys(S.dict).sort((a,b)=>a.localeCompare(b,'ja'));const q=(S.q||'').trim();const list=q?ks.filter(k=>k.includes(q)||S.dict[k].includes(q)):ks;return `<tr><th>ことば</th><th>よみ</th><th>ふりがなの形</th><th></th></tr>${list.map(k=>`<tr><td>${esc(k)}</td><td><input class="inp" data-rd="${esc(k)}" value="${esc(S.dict[k])}"></td><td>${splitRuby(k,S.dict[k]).map(p=>p.t==='r'?`<ruby>${esc(p.b)}<rt>${esc(p.r)}</rt></ruby>`:esc(p.s)).join('')}</td><td><button class="xbtn" data-dw="${esc(k)}">✕</button></td></tr>`).join('')}`}
+// 結果の所だけ書きかえる（入力らんを作り直すと、かな漢字の変換がとぎれるため）
+function upDict(){const h=$('#dl');if(!h)return;h.innerHTML=dictHTML();h.parentElement.scrollTop=0}
+function vDict(){const q=(S.q||'').trim();
+  $('#main').innerHTML=`<div class="card"><h2>読みの辞書<span class="sub">${Object.keys(S.dict).length}語　送りがなつきで登録すると、ふりがなは漢字の部分だけにつきます</span></h2>
    <div class="row"><input class="inp" id="dq" placeholder="さがす" value="${esc(q)}" style="width:160px"><input class="inp" id="nw" placeholder="ことば（例：引く）" style="width:150px"><input class="inp" id="nr" placeholder="よみ（例：ひく）" style="width:150px"><button class="btn main" data-act="addW">登録</button><span style="margin-left:auto"></span><button class="btn sm" data-act="impD">CSVを読む</button><button class="btn sm" data-act="expD">CSVに書き出す</button></div>
-   <div class="tblw" style="margin-top:10px;max-height:60vh;overflow:auto"><table class="t dict"><tr><th>ことば</th><th>よみ</th><th>ふりがなの形</th><th></th></tr>${list.map(k=>`<tr><td>${esc(k)}</td><td><input class="inp" data-rd="${esc(k)}" value="${esc(S.dict[k])}"></td><td>${splitRuby(k,S.dict[k]).map(p=>p.t==='r'?`<ruby>${esc(p.b)}<rt>${esc(p.r)}</rt></ruby>`:esc(p.s)).join('')}</td><td><button class="xbtn" data-dw="${esc(k)}">✕</button></td></tr>`).join('')}</table></div></div>`}
+   <div class="tblw" style="margin-top:10px;max-height:60vh;overflow:auto"><table class="t dict" id="dl">${dictHTML()}</table></div></div>`}
 async function askReading(base){const r=await dialogOpen('読みを登録',`<p>「<b style="font-size:1.4em">${esc(base)}</b>」の読み</p><label class="fld"><span>ことば（送りがなも入れると正確になります）</span><input class="inp w100" name="w" value="${esc(base)}"></label><label class="fld"><span>よみ（ひらがな）</span><input class="inp w100" name="r" autofocus></label>`,[['やめる','ghost','no'],['登録','main','ok']],d=>setTimeout(()=>d.querySelector('[name=r]').focus(),50));
   if(r.v!=='ok'||!r.data.r.trim()||!r.data.w.trim())return;S.dict={...S.dict,[r.data.w.trim()]:toHira(r.data.r.trim())};save();render();toast(`「${r.data.w.trim()}」を登録しました`)}
 // 印刷：段落ごとにページへ詰める
@@ -303,7 +310,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-tab]');if(
   const dw=e.target.closest('[data-dw]');if(dw){const k=dw.dataset.dw,v=S.dict[k];const d={...S.dict};delete d[k];S.dict=d;save();render();toast('消しました','もとにもどす',()=>{S.dict={...S.dict,[k]:v};save();render()});return}
   const a=e.target.closest('[data-act]');if(a&&ACT[a.dataset.act]&&!a.closest('dialog'))ACT[a.dataset.act](a)});
 let tmr=null;
-document.addEventListener('input',e=>{if(e.target.id==='tx'){DOC().text=e.target.value;save();clearTimeout(tmr);tmr=setTimeout(()=>{const y=$('#pv')?.scrollTop;const st=e.target.selectionStart;render();const tx=$('#tx');tx.focus();tx.setSelectionRange(st,st);if($('#pv'))$('#pv').scrollTop=y},500)}if(e.target.id==='dq'){S.q=e.target.value;clearTimeout(tmr);tmr=setTimeout(()=>{render();const q=$('#dq');q.focus();q.setSelectionRange(q.value.length,q.value.length)},300)}});
+document.addEventListener('input',e=>{if(e.target.id==='tx'){DOC().text=e.target.value;save();clearTimeout(tmr);tmr=setTimeout(upDoc,500)}if(e.target.id==='dq'){S.q=e.target.value;clearTimeout(tmr);tmr=setTimeout(upDict,300)}});
 document.addEventListener('change',e=>{const el=e.target,d=el.dataset;if(el.id==='dSel'){S.cur=el.value;save();render();return}if(d.dn!=null){DOC().name=el.value;save();render();return}
   if(d.o){S.o[d.o]=el.type==='number'?+el.value:el.value;save();render();return}if(d.oc){S.o[d.oc]=el.checked;save();render();return}
   if(d.rd){S.dict={...S.dict,[d.rd]:toHira(el.value.trim())};save();render()}});
